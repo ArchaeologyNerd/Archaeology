@@ -1,0 +1,81 @@
+package ru.simon.petrikov.archaeology.listeners;
+
+import ru.simon.petrikov.archaeology.Archaeology;
+import ru.simon.petrikov.archaeology.data.Artifact;
+import ru.simon.petrikov.archaeology.managers.ArtifactManager;
+import ru.simon.petrikov.archaeology.managers.PlayerManager;
+import ru.simon.petrikov.archaeology.utilities.storage.data.Config;
+import ru.simon.petrikov.archaeology.utilities.storage.data.Message;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Random;
+import java.util.Set;
+import org.apache.commons.lang.WordUtils;
+import org.bukkit.GameMode;
+import org.bukkit.Material;
+import org.bukkit.Sound;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Item;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+
+public class BlockBreakListener implements Listener {
+   private final ArtifactManager artifactManager;
+   private final PlayerManager playerManager;
+   private final Set<Material> blocks = new HashSet();
+
+   public BlockBreakListener(Archaeology archaeology) {
+      this.artifactManager = archaeology.getArtifactManager();
+      this.playerManager = archaeology.getPlayerManager();
+      Arrays.asList((String[])Config.BLOCKS).forEach((s) -> {
+         Material material = Material.matchMaterial(s);
+         if (material != null) {
+            this.blocks.add(material);
+         }
+
+      });
+   }
+
+   @EventHandler
+   public void onEvent(BlockBreakEvent event) {
+      if (event.getPlayer().getGameMode() == GameMode.SURVIVAL) {
+         if (Arrays.asList((String[])Config.WORLDS).contains(event.getPlayer().getWorld().getName())) {
+            if (this.blocks.contains(event.getBlock().getType())) {
+               boolean silkTouch = false;
+               if (Config.SILK_TOUCH) {
+                  ItemStack handItem = event.getPlayer().getInventory().getItemInMainHand();
+                  ItemMeta itemMeta = handItem.getItemMeta();
+                  if (itemMeta != null && itemMeta.getEnchants().containsKey(Enchantment.SILK_TOUCH)) {
+                     silkTouch = true;
+                  }
+               }
+
+               Player player = event.getPlayer();
+               int divide = silkTouch ? 2 : 1;
+               double chance = (double)(new Random()).nextInt((int)this.playerManager.getChance(player.getUniqueId()));
+               if (chance / (double)divide == 0.0D) {
+                  Artifact artifact = this.artifactManager.getWeightedArtifact();
+                  if (artifact != null) {
+                     ItemStack itemStack = this.artifactManager.artifactItem(artifact);
+                     Item item = event.getBlock().getWorld().dropItemNaturally(event.getBlock().getLocation(), itemStack);
+                     item.setGlowing(true);
+                     item.setCustomNameVisible(true);
+                     if (itemStack.getItemMeta() != null) {
+                        item.setCustomName(itemStack.getItemMeta().getDisplayName());
+                     }
+
+                     player.sendMessage(Message.PREFIX + Message.FOUND.toString().replace("{name}", WordUtils.capitalizeFully(artifact.getName().toLowerCase().replace("_", " "))));
+                     player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0F, 1.0F);
+                     event.setDropItems(false);
+                  }
+               }
+
+            }
+         }
+      }
+   }
+}

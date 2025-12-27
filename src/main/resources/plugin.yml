@@ -1,0 +1,12 @@
+name: Archaeology
+main: ru.simon.petrikov.archaeology.Archaeology
+version: ALPHA-5.0
+api-version: 1.16
+author: Simon Petrikov
+softdepend: [Vault, Citizens]
+
+commands:
+  archaeology:
+    description: The main command.
+  redeem:
+    description: Redeems an artifact.
